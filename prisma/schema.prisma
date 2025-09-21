@@ -1,0 +1,106 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// 学生表
+model Student {
+  id           String   @id @default(uuid())
+  name         String
+  studentId    String   @unique // 学号
+  photoUrl     String? // 照片URL，可为空
+  faceFeatures Json? // 存储人脸特征向量，可为空
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // 关联
+  attendances   Attendance[]
+  attentionData AttentionData[]
+  StudentCourse StudentCourse[]
+}
+
+// 课程表
+model Course {
+  id        String   @id @default(uuid())
+  name      String
+  teacherId String // 教师ID
+  semester  String // 学期
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // 关联
+  videos   Video[]
+  students StudentCourse[]
+}
+
+// 学生-课程关联表
+model StudentCourse {
+  id        String   @id @default(uuid())
+  studentId String
+  courseId  String
+  createdAt DateTime @default(now())
+
+  // 关联
+  student Student @relation(fields: [studentId], references: [id])
+  course  Course  @relation(fields: [courseId], references: [id])
+
+  @@unique([studentId, courseId])
+}
+
+// 视频表
+model Video {
+  id        String   @id @default(uuid())
+  title     String
+  courseId  String
+  filePath  String // 视频文件路径
+  duration  Int // 视频时长（秒）
+  processed Boolean  @default(false) // 是否已处理
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // 关联
+  course        Course          @relation(fields: [courseId], references: [id])
+  attendances   Attendance[]
+  attentionData AttentionData[]
+}
+
+// 出勤记录表
+model Attendance {
+  id        String   @id @default(uuid())
+  studentId String
+  videoId   String
+  present   Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  // 关联
+  student Student @relation(fields: [studentId], references: [id])
+  video   Video   @relation(fields: [videoId], references: [id])
+
+  @@unique([studentId, videoId])
+}
+
+// 抬头率数据表
+model AttentionData {
+  id          String   @id @default(uuid())
+  videoId     String
+  studentId   String? // 可为空，表示未识别的学生
+  anonymousId String? // 未识别学生的临时ID
+  timestamp   DateTime // 时间戳
+  isAttentive Boolean // 是否抬头
+  confidence  Float // 置信度
+  createdAt   DateTime @default(now())
+
+  // 关联
+  video   Video    @relation(fields: [videoId], references: [id])
+  student Student? @relation(fields: [studentId], references: [id])
+}
